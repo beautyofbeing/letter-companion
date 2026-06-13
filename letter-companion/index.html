@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Letter Companion — Say what you mean</title>
+<style>
+  :root{
+    --bg:#FAF8F4; --card:#FFFFFF; --text:#2C2C2A; --text-soft:#6B6A66;
+    --accent:#0F6E56; --accent-light:#E1F5EE; --border:#E6E3DC;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background:var(--bg); color:var(--text); line-height:1.6;
+    min-height:100vh;
+  }
+  .wrap{max-width:640px; margin:0 auto; padding:48px 20px 80px;}
+  header{text-align:center; margin-bottom:40px;}
+  header h1{font-size:28px; font-weight:600; margin-bottom:8px;}
+  header p{color:var(--text-soft); font-size:15px;}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; margin-bottom:20px;}
+  label{display:block; font-size:14px; color:var(--text-soft); margin-bottom:6px; font-weight:500;}
+  input, textarea{
+    width:100%; padding:12px 14px; border:1px solid var(--border); border-radius:10px;
+    font-size:15px; font-family:inherit; background:#fff; color:var(--text);
+  }
+  textarea{resize:vertical; min-height:70px;}
+  input:focus, textarea:focus{outline:none; border-color:var(--accent);}
+  .field{margin-bottom:18px;}
+  .tones{display:flex; gap:8px;}
+  .tone-btn{
+    flex:1; padding:10px; border:1px solid var(--border); border-radius:10px;
+    background:#fff; cursor:pointer; font-size:14px; color:var(--text-soft);
+    transition:all 0.15s;
+  }
+  .tone-btn.active{border-color:var(--accent); background:var(--accent-light); color:var(--accent); font-weight:500;}
+  .generate-btn{
+    width:100%; padding:14px; border:none; border-radius:10px; background:var(--accent);
+    color:#fff; font-size:16px; font-weight:600; cursor:pointer; transition:opacity 0.15s;
+  }
+  .generate-btn:disabled{opacity:0.6; cursor:default;}
+  .generate-btn:hover:not(:disabled){opacity:0.9;}
+  .output-card{
+    background:#FFFDF8; border:1px solid var(--border); border-radius:14px; padding:28px;
+    font-family:Georgia, 'Times New Roman', serif; font-size:16px; line-height:1.9;
+    white-space:pre-wrap; display:none;
+  }
+  .output-actions{display:flex; gap:10px; margin-top:14px; display:none;}
+  .secondary-btn{
+    flex:1; padding:12px; border:1px solid var(--border); border-radius:10px; background:#fff;
+    color:var(--text); font-size:14px; cursor:pointer;
+  }
+  .secondary-btn:hover{background:var(--accent-light); border-color:var(--accent);}
+  .loading{display:none; text-align:center; padding:20px; color:var(--text-soft); font-size:14px;}
+  .spinner{
+    width:24px; height:24px; border:2px solid var(--border); border-top-color:var(--accent);
+    border-radius:50%; animation:spin 0.8s linear infinite; margin:0 auto 10px;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .footer{text-align:center; margin-top:40px; font-size:13px; color:var(--text-soft);}
+  .footer a{color:var(--accent); text-decoration:none;}
+  .usage-note{
+    text-align:center; font-size:13px; color:var(--text-soft); margin-top:12px;
+  }
+  .signature{font-family:Georgia, serif; font-style:italic; color:var(--accent);}
+  .error{color:#A32D2D; font-size:14px; text-align:center; margin-top:10px; display:none;}
+  .copy-toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+    background:var(--text); color:#fff; padding:10px 20px; border-radius:8px;
+    font-size:14px; opacity:0; transition:opacity 0.2s; pointer-events:none;
+  }
+  .copy-toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Letter Companion</h1>
+    <p>Write the letter you've been carrying.<br>A few honest answers. An AI that helps you say it.</p>
+  </header>
+
+  <div class="card">
+    <div class="field">
+      <label for="who">Who is this letter for?</label>
+      <input type="text" id="who" placeholder="e.g. my sister, my partner, my younger self, my mother">
+    </div>
+
+    <div class="field">
+      <label for="wish">What do you wish they knew?</label>
+      <textarea id="wish" placeholder="Speak plainly. Half-sentences are fine."></textarea>
+    </div>
+
+    <div class="field">
+      <label for="afraid">What are you afraid to say?</label>
+      <textarea id="afraid" placeholder="The thing under the thing."></textarea>
+    </div>
+
+    <div class="field">
+      <label>Tone</label>
+      <div class="tones">
+        <button class="tone-btn active" data-tone="gentle">Gentle</button>
+        <button class="tone-btn" data-tone="raw">Raw &amp; unresolved</button>
+        <button class="tone-btn" data-tone="grateful">Grateful</button>
+      </div>
+    </div>
+
+    <button class="generate-btn" id="generateBtn">Write the letter</button>
+    <div class="error" id="errorMsg"></div>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    Writing something honest...
+  </div>
+
+  <div class="output-card" id="outputCard"></div>
+  <div class="output-actions" id="outputActions">
+    <button class="secondary-btn" id="copyBtn">Copy letter</button>
+    <button class="secondary-btn" id="regenBtn">Try again</button>
+  </div>
+
+  <div class="footer">
+    <p>Letter Companion — a small tool for saying what's true.</p>
+    <p style="margin-top:6px;"><a href="#" id="aboutLink">What is this?</a></p>
+  </div>
+
+</div>
+
+<div class="copy-toast" id="copyToast">Copied to clipboard</div>
+
+<script>
+let selectedTone = 'gentle';
+
+document.querySelectorAll('.tone-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tone-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedTone = btn.dataset.tone;
+  });
+});
+
+const toneInstructions = {
+  gentle: "Write in a gentle, tender tone. Soft and warm, but still honest.",
+  raw: "Write in a raw, unresolved tone. Do not tie things up neatly. Leave tension where it exists.",
+  grateful: "Write in a tone centered on gratitude. Focus on appreciation and what the person has given, while still including the honest thing that needs saying."
+};
+
+const SYSTEM_PROMPT = `You write short, honest letters in a very specific voice. Follow these rules strictly:
+
+1. Use short, declarative sentences. Avoid long, complex sentences.
+2. Never use negative constructions like "not" or "neither...nor" sentences where possible. State things in positive, direct terms instead. (e.g. instead of "I am not afraid", write "I have courage" or similar direct phrasing). If "not" is truly necessary for meaning, use it sparingly.
+3. Never use em-dashes (—) or double hyphens (--).
+4. The tone should feel raw, contemplative, and unresolved. Do not over-explain or wrap things up with a neat moral. Let the letter breathe and leave some things open.
+5. Do not add a generic "I hope this finds you well" type opener. Start with something real.
+6. The letter should feel like it was written by someone processing their feelings in real time, not a finished essay.
+7. Always end the letter with exactly this signature on its own lines:
+
+I love you.
+B O B
+
+8. Keep the letter between 80 and 180 words, not including the signature.
+9. Write only the letter itself. No preamble, no explanation, no quotation marks around it.`;
+
+async function generateLetter(who, wish, afraid, tone) {
+  const userMessage = `Write a letter to: ${who || "someone I love"}.
+
+What I wish they knew: ${wish || "(the person writing this isn't sure how to put it into words yet, write something that reflects searching for the right words)"}
+
+What I'm afraid to say: ${afraid || "(nothing specific was named, write something that reflects the general fear of being honest)"}
+
+Tone guidance: ${toneInstructions[tone]}`;
+
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 1000,
+      system: SYSTEM_PROMPT,
+      messages: [
+        { role: "user", content: userMessage }
+      ]
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error("Request failed: " + response.status);
+  }
+
+  const data = await response.json();
+  const textBlock = data.content.find(b => b.type === "text");
+  if (!textBlock) throw new Error("No text returned");
+  return textBlock.text.trim();
+}
+
+const generateBtn = document.getElementById('generateBtn');
+const regenBtn = document.getElementById('regenBtn');
+const copyBtn = document.getElementById('copyBtn');
+const loading = document.getElementById('loading');
+const outputCard = document.getElementById('outputCard');
+const outputActions = document.getElementById('outputActions');
+const errorMsg = document.getElementById('errorMsg');
+const copyToast = document.getElementById('copyToast');
+
+async function runGeneration() {
+  const who = document.getElementById('who').value.trim();
+  const wish = document.getElementById('wish').value.trim();
+  const afraid = document.getElementById('afraid').value.trim();
+
+  errorMsg.style.display = 'none';
+  generateBtn.disabled = true;
+  loading.style.display = 'block';
+  outputCard.style.display = 'none';
+  outputActions.style.display = 'none';
+
+  try {
+    const letter = await generateLetter(who, wish, afraid, selectedTone);
+    outputCard.textContent = letter;
+    outputCard.style.display = 'block';
+    outputActions.style.display = 'flex';
+  } catch (err) {
+    console.error(err);
+    errorMsg.textContent = "Something went wrong. Please try again in a moment.";
+    errorMsg.style.display = 'block';
+  } finally {
+    generateBtn.disabled = false;
+    loading.style.display = 'none';
+  }
+}
+
+generateBtn.addEventListener('click', runGeneration);
+regenBtn.addEventListener('click', runGeneration);
+
+copyBtn.addEventListener('click', () => {
+  navigator.clipboard.writeText(outputCard.textContent).then(() => {
+    copyToast.classList.add('show');
+    setTimeout(() => copyToast.classList.remove('show'), 1800);
+  });
+});
+
+document.getElementById('aboutLink').addEventListener('click', (e) => {
+  e.preventDefault();
+  alert("Letter Companion helps you write the honest letter you've been putting off. Answer a few prompts, choose a tone, and get a draft to personalize and send. Built with Claude.");
+});
+</script>
+
+</body>
+</html>
